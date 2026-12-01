@@ -82,7 +82,7 @@ To support 1–2 hour recordings without payload failures or gateway timeouts, a
 
 - File validation, MIME checks, and filename sanitization are handled on upload.
 - Helmet HTTP headers, rate limiting (express-rate-limit), and API-key protection were tested in Postman; open CORS is used during V1 testing/demoing.
-![Detailed security notes and Postman test observations live in (SECURITY.md)].
+![Detailed security notes and Postman test observations live in SECURITY.md](SECURITY.md).
 
 ## Known Issues & Limitations (V1)
 
