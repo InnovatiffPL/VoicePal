@@ -32,7 +32,7 @@ To validate the core workflow, I built a working V1 prototype with Replit's AI a
 
 Goal: handle 1–2 hour recordings reliably and quickly, and support more ways of capturing meetings: uploads from call software and phones, direct in-app recording and automatic `n8n` triggers when a new recording file appears.
 
-![VoicePal Process & Architecture Map](docs/architecture-map.png)
+![VoicePal Process & Architecture Map](architecture-map.png)
 
 - **Async job + progressive UI (target: `jobId` in under 2 s):** an upload, an in-app "Stop" or an `n8n` webhook creates a job immediately; the UI shows live status (`uploading -> transcribing 3/8 -> drafting -> ready`).
 - **Conditional ffmpeg:** skip re-encoding when audio is already compact (mono, 16 kHz); otherwise encode fast for speech with an explicit output format.
