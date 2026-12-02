@@ -88,7 +88,7 @@ Goal: handle 1–2 hour recordings reliably and quickly, and support more ways o
 ## Security Overview (V1)
 
 - File validation, MIME checks, and filename sanitization are handled on upload.
-- Helmet HTTP headers, rate limiting (express-rate-limit), and API-key protection were tested in Postman; open CORS is used during V1 testing/demoing.
+- Helmet HTTP headers and rate limiting (express-rate-limit) were tested in Postman; open CORS and no authentication are used during V1 testing/demoing.
 - `ffmpeg` runs via `execFileSync` with an argument array (no shell command string), so filenames can't inject commands.
 
 Detailed security notes and Postman test observations live in [SECURITY.md](SECURITY.md).
