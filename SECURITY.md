@@ -59,16 +59,10 @@ const safeFileName = sanitize(req.file.originalname);
 - V1 enables `app.use(cors())` for all origins so reviewers, local frontends and Postman can call the API without browser CORS errors.
 - **Production:** allow only explicit, trusted frontend origins.
 
-## 6. API Key Check
+## 6. Authentication (None in V1)
 
-- An `x-api-key` header check was tested in Postman: requests without a valid key returned `HTTP 401`. The key is read from environment variables (Replit Secrets), never from source code.
-- The public demo is left open so reviewers can try it, so the API key is not a production access control.
-
-```bash
-curl -X POST https://your-server.com/api/meetings/process \
-  -H "x-api-key: your_api_key_value" \
-  -F "audio=@meeting.mp3"
-```
+- V1 has no authentication or API-key check. The upload endpoint is open so reviewers can try the demo; rate limiting (section 2) is the only throttle on usage.
+- **Production:** user authentication, per-user access control and a spending cap configured on the AI provider account (see section 7).
 
 ## 7. Required Before Any Production or Healthcare Use
 
