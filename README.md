@@ -1,40 +1,44 @@
-# VoicePal - AI Meeting Follow-Up Assistant (MVP & V2 Architecture Case Study)
+# VoicePal - AI Meeting Follow-Up Assistant (V1 Prototype & V2 Architecture Case Study)
 
 **Author:** Mateusz Gredes  
-**Role Focus:** AI Product Builder - Domain Research, Rapid Prototyping, Adversarial Testing & V2 System Spec  
-**Live V1 Prototype:** https://voice-pal-ai-coretexcopy.replit.app
+**Role Focus:** AI Product Builder - Domain Research, Rapid Prototyping, Edge-Case Testing & V2 System Spec  
+**Live V1 Prototype:** https://voice-pal-ai-coretexcopy.replit.app  
+*Open for reviewers. Please use recordings under 25 MB (V1 limit, see Known Issues).*
 
 ---
 
 ## 1. Problem Framing & Domain Research
 Originally built as a product prototyping case study and later expanded through first-principles product discovery, VoicePal targets small consulting teams (5–12 consultants) advising senior and aged-care facilities (8–15 facilities per firm, 10–15 consultations/week per consultant).
 
-- **Research-backed baseline:** Based on industry studies, questionnaires, and workflow benchmarks for aged-care consulting, post-meeting administration (reviewing notes, extracting decisions, separating consultant vs. client tasks, and drafting follow-up emails) averages **30–35 minutes per consultation** at **$50–$75/hr** billing rates.
-- **Modeled business impact (8-person firm, ~380 consultations/month):** ~190 hours/month spent on manual follow-ups (**$9,500–$14,000/month** in administrative overhead), limiting client capacity and delaying geographic expansion.
+- **Research-backed baseline:** Based on published industry studies, business reports, and workflow benchmarks for aged-care consulting (desk research), post-meeting administration (reviewing notes, extracting decisions, separating consultant vs. client tasks, and drafting follow-up emails) averages **30–35 minutes per consultation** at **$50–$75/hr** billing rates. Where sources gave ranges, I averaged them and leaned to the lower bound.
+- **Modeled business impact (8-person firm, ~380 consultations/month):** ~190 hours/month spent on manual follow-ups (**~$9,500–$14,250/month** of consultant time at billing rates), limiting client capacity and delaying geographic expansion.
 - **Operational reality:** Consultants split between desktop call systems (e.g., Oracle) and on-site facility visits recorded on mobile phones, causing context-switching, full-audio replays, and reliance on human memory.
 
 ---
 
 ## 2. V1 Prototype Benchmark & Bottleneck Discovery
-To validate the core workflow, I built a working V1 prototype (React/TypeScript, Express, PostgreSQL, OpenAI Whisper, GPT-5) and benchmarked it on a **real 4-minute aged-care consultation recording**:
+To validate the core workflow, I built a working V1 prototype with Replit's AI agent (React/TypeScript, Express, PostgreSQL, OpenAI Whisper, GPT-5) and benchmarked it on a **real 4-minute aged-care consultation recording**:
 
-- **Measured V1 benchmark (4-minute recording):** Automated transcription, task categorization, executive summary, and follow-up email drafting completed in **~90 seconds**, reducing active human review/editing to **~2–3 minutes (~5 minutes total vs. the 30–35 min manual baseline)**.
-- **Stress-test discovery (79 MB recording):** Testing a larger recording exposed why the V1 synchronous pipeline breaks on realistic **1–2 hour** consultations, hitting OpenAI Whisper's hard **25 MB** single-request ceiling (`HTTP 413`), synchronous HTTP timeout risks, and temp-file extension handling gaps in `ffmpeg`.
+- **Measured V1 benchmark (4-minute recording, repeated runs):** Automated transcription, task categorization, executive summary, and follow-up email drafting completed in **~90 seconds**, with active human review/editing of **~2–3 minutes (~5 minutes total)**. The 30–35 minute baseline refers to full-length consultations, so confirming that review stays this short on full-length meetings is the core hypothesis V2 is built to test.
+- **Edge-case tests (non-consultation audio):** I tested V1 with several other recordings, including a song and a business conversation I scripted on an unrelated topic. For the song, the app identified it as music and returned no action items instead of inventing tasks. For the business conversation, it extracted logical action items and drafted a sensible follow-up email. These were a handful of short, mostly self-made recordings, so they show the behavior is not tied to one script but are not a systematic evaluation; a broader set (small talk without decisions, silence, other languages, noisy phone audio) is part of the V2 verification suite. The product is deliberately scoped to senior-care consulting, and the generic behavior is a side effect of the approach, not the goal.
+- **Demo-tailored progress feedback:** Whisper doesn't report progress, so I designed the progress bar around the measured demo time: it fills to 90% over ~90 seconds and holds until results arrive.
+- **Stress-test discovery (79 MB recording):** Testing a larger recording exposed why the V1 synchronous pipeline breaks on realistic **1–2 hour** consultations: OpenAI Whisper's hard **25 MB** single-request ceiling (`HTTP 413`), synchronous HTTP timeout risks, and temp-file extension handling gaps in `ffmpeg` (uploads were saved without an extension, so the compression step failed). Even with working compression, speech audio at ~32 kbps mono takes ~14 MB per hour, so a 2-hour recording lands around 28 MB, still above the ceiling.
 
 ---
 
-## 3. V2 Architecture & Process Map (Target Spec for 1–2 Hour Meetings)
-*Note: Section 3 represents an unimplemented engineering handover specification and target design created in Jupyter - not yet benchmarked in production code.*
+## 3. V2 Target Architecture (Spec, Not Implemented)
 
-To support 1–2 hour recordings without payload failures or gateway timeouts, and expand capture modes across virtual calls, in-person mobile recordings, direct in-app recording, and `n8n` file-creation triggers - I designed the V2 architecture below:
+*This section is an engineering handover spec and target design. It is not implemented or benchmarked yet. The diagram was generated with Python (matplotlib).*
+
+Goal: handle 1–2 hour recordings reliably and quickly, and support more ways of capturing meetings: uploads from call software and phones, direct in-app recording and automatic `n8n` triggers when a new recording file appears.
 
 ![VoicePal Process & Architecture Map](docs/architecture-map.png)
 
-- **Async Job + Progressive UI (Target: `<2s` `jobId` response):** `multer` (up to 100 MB) returns a `jobId` immediately on upload and streams/polls status (`uploading -> transcribing 3/8 -> drafting -> ready`), decoupling upload acknowledgment from background processing.
-- **Conditional Fast `ffmpeg` (Target: skip unnecessary re-encoding):** Bypass audio conversion when input is already compact mono `16kHz` (`-ac 1 -ar 16000`) or under threshold; otherwise use fast speech-optimized encoding.
-- **Parallel Chunk Worker Pool (Target: zero `413` or unhandled `429` failures):** Split 1–2 hour recordings into 10–15 minute slices (`<25 MB` each) processed concurrently by 3–4 workers with isolated retry and exponential backoff on `429` rate limits.
-- **Single-Pass Structured GPT Extraction (Target: single LLM round-trip):** Generate executive summary, key decisions, next steps, prioritized client/consultant task lists, and follow-up email draft in one JSON response rather than chained calls.
-- **Production Compliance Boundaries (Required before live healthcare rollout):** Handover checklist specifies HIPAA/GDPR requirements - BAA-covered transcription/LLM endpoints, encrypted storage, recording consent tracking, access controls, and data retention policies.
+- **Async job + progressive UI (target: `jobId` in under 2 s):** an upload, an in-app "Stop" or an `n8n` webhook creates a job immediately; the UI shows live status (`uploading -> transcribing 3/8 -> drafting -> ready`).
+- **Conditional ffmpeg:** skip re-encoding when audio is already compact (mono, 16 kHz); otherwise encode fast for speech with an explicit output format.
+- **Chunking + parallel workers (target: no `413` and no unhandled `429` errors):** split recordings into 10–15 minute chunks under 25 MB, with a short overlap or silence-based cuts so words are not cut in half; 3–4 workers transcribe in parallel with retries and exponential backoff on `429`. Chunking solves both the size limit for longer recordings and the latency of one long sequential call.
+- **One structured GPT call:** summary, key decisions, next steps, prioritized client and consultant tasks and the email draft in a single JSON response instead of chained calls.
+- **Compliance boundaries (required before any real healthcare use):** see the handover checklist in [discovery-notes.md](discovery-notes.md).
 
 ---
 
@@ -49,7 +53,7 @@ To support 1–2 hour recordings without payload failures or gateway timeouts, a
 
 1. The user uploads an audio file (MP3, WAV, or M4A) via the web UI or REST API.
 2. The backend validates the file type/size, sanitizes the filename, and stores the upload temporarily.
-3. OpenAI Whisper transcribes the audio into text, and GPT-5 extracts structured action items, decisions, summary, and an email draft.
+3. OpenAI Whisper transcribes the audio. GPT-5 then analyzes the transcript (summary, key decisions, next steps, prioritized action items) and drafts the follow-up email in a second call.
 4. Results are persisted in PostgreSQL and returned as structured JSON to the UI.
 
 ## Using the API (Postman Example)
@@ -59,11 +63,11 @@ To support 1–2 hour recordings without payload failures or gateway timeouts, a
 
 **Request Body:**  
 - **Type:** `form-data`
-- **Key:** `audio` (`File` - accepts MP3, WAV, M4A up to 100 MB)
+- **Key:** `audio` (`File` - accepts MP3, WAV, M4A up to 100 MB; files above 25 MB fail at transcription in V1)
 
-**Sample Response:**
+**Sample Response (trimmed):**
 
-```json
+```jsonc
 {
   "meeting": {
     "id": "string",
@@ -72,7 +76,10 @@ To support 1–2 hour recordings without payload failures or gateway timeouts, a
     "uploadedAt": "2026-01-01T12:00:00.000Z",
     "status": "completed",
     "transcription": "string"
-  }
+  },
+  "actionItems": [ /* client and consultant tasks with priority */ ],
+  "analysis": { /* summary, key decisions, next steps */ },
+  "emailDraft": "string"
 }
 ```
 
@@ -82,13 +89,16 @@ To support 1–2 hour recordings without payload failures or gateway timeouts, a
 
 - File validation, MIME checks, and filename sanitization are handled on upload.
 - Helmet HTTP headers, rate limiting (express-rate-limit), and API-key protection were tested in Postman; open CORS is used during V1 testing/demoing.
-![Detailed security notes and Postman test observations live in SECURITY.md](SECURITY.md).
+- `ffmpeg` runs via `execFileSync` with an argument array (no shell command string), so filenames can't inject commands.
+
+Detailed security notes and Postman test observations live in [SECURITY.md](SECURITY.md).
 
 ## Known Issues & Limitations (V1)
 
-- **25 MB Whisper Payload Ceiling:** Upload accepts up to 100 MB, while OpenAI Whisper enforces a hard 25 MB limit per request - addressed in the V2 chunking design above.
+- **25 MB Whisper Payload Ceiling:** Upload accepts up to 100 MB, while OpenAI Whisper enforces a hard 25 MB limit per request - addressed in the V2 chunking design above. The automatic compression step currently fails because uploads are saved without a file extension.
 - **Helmet CSP & Vite SPA Assets:** Default Helmet CSP blocked Vite static assets (causing a blank screen) and was disabled in V1 while keeping other Helmet headers active.
-- **Proxy Rate-Limit Behavior:** Under Replit's proxy routing, burst requests in Postman Runner occasionally needed brief warm-up windows before HTTP 429 triggered consistently.
+- **Proxy Rate-Limit Behavior:** Under Replit's proxy routing, Postman Runner bursts didn't always hit HTTP 429 exactly at the configured threshold; likely causes and the next check are described in [SECURITY.md](SECURITY.md).
+- **Prototype Scope:** V1 runs the whole pipeline in one synchronous request and has no healthcare-grade compliance, so it is not meant for real patient or client data.
 
 ## Infrastructure & Tech Stack (V1 Prototype)
 
