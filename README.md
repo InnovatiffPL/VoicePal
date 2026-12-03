@@ -3,6 +3,7 @@
 **Author:** Mateusz Gredes  
 **Role Focus:** AI Product Builder - Domain Research, Rapid Prototyping, Edge-Case Testing & V2 System Spec  
 **Live V1 Prototype:** https://voice-pal-ai-coretexcopy.replit.app
+
 *Source code is not published. This repository is the case study, test notes and V2 spec; the V1 code was generated with Replit's AI agent, then reviewed, corrected and tested by me.*
 *Open for reviewers. Please use recordings under 25 MB (V1 limit, see Known Issues).*
 
