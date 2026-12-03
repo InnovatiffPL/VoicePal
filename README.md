@@ -91,7 +91,7 @@ Goal: handle 1–2 hour recordings reliably and quickly, and support more ways o
 - Helmet HTTP headers and rate limiting (express-rate-limit) were tested in Postman; open CORS and no authentication are used during V1 testing/demoing.
 - `ffmpeg` runs via `execFileSync` with an argument array (no shell command string), so filenames can't inject commands.
 
-Detailed security notes and Postman test observations live in [SECURITY.md](SECURITY.md).
+Detailed security notes and Postman test observations live in [Security notes](SECURITY.md).
 
 ## Known Issues & Limitations (V1)
 
