@@ -2,7 +2,8 @@
 
 **Author:** Mateusz Gredes  
 **Role Focus:** AI Product Builder - Domain Research, Rapid Prototyping, Edge-Case Testing & V2 System Spec  
-**Live V1 Prototype:** https://voice-pal-ai-coretexcopy.replit.app  
+**Live V1 Prototype:** https://voice-pal-ai-coretexcopy.replit.app
+*Source code is not published. This repository is the case study, test notes and V2 spec; the V1 code was generated with Replit's AI agent, then reviewed, corrected and tested by me.*
 *Open for reviewers. Please use recordings under 25 MB (V1 limit, see Known Issues).*
 
 ---
@@ -32,13 +33,13 @@ To validate the core workflow, I built a working V1 prototype with Replit's AI a
 
 Goal: handle 1–2 hour recordings reliably and quickly, and support more ways of capturing meetings: uploads from call software and phones, direct in-app recording and automatic `n8n` triggers when a new recording file appears.
 
-![VoicePal Process & Architecture Map](architecture-map.png)
+![VoicePal Process & Architecture Map](docs/architecture-map.png)
 
 - **Async job + progressive UI (target: `jobId` in under 2 s):** an upload, an in-app "Stop" or an `n8n` webhook creates a job immediately; the UI shows live status (`uploading -> transcribing 3/8 -> drafting -> ready`).
 - **Conditional ffmpeg:** skip re-encoding when audio is already compact (mono, 16 kHz); otherwise encode fast for speech with an explicit output format.
 - **Chunking + parallel workers (target: no `413` and no unhandled `429` errors):** split recordings into 10–15 minute chunks under 25 MB, with a short overlap or silence-based cuts so words are not cut in half; 3–4 workers transcribe in parallel with retries and exponential backoff on `429`. Chunking solves both the size limit for longer recordings and the latency of one long sequential call.
 - **One structured GPT call:** summary, key decisions, next steps, prioritized client and consultant tasks and the email draft in a single JSON response instead of chained calls.
-- **Compliance boundaries (required before any real healthcare use):** see the handover checklist in [discovery-notes.md](discovery-notes.md).
+- **Compliance boundaries (required before any real healthcare use):** see the handover checklist in [discovery-notes.md](docs/discovery-notes.md).
 
 ---
 
