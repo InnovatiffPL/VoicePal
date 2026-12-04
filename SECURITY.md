@@ -27,9 +27,10 @@ const limiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many requests, please try again later." },
 });
-app.use(limiter);
+app.use("/api", limiter);
 ```
 
+- **Scope:** the limiter counts API requests only. Frontend assets were excluded during the December 2026 dependency update, because Vite's development module requests could exceed the allowance during a single page load. The Postman Runner test below was run before this change, with the limiter applied globally.
 - **Proxy setting:** the app runs behind Replit's proxy, so it uses `app.set("trust proxy", 1)`. This trusts only the first proxy hop when reading the client IP. An earlier setting (`trust proxy: true` with validation disabled) would have let anyone fake their IP through the `X-Forwarded-For` header and bypass the limit.
 - **Postman Runner test (120+ requests):** `429` was returned, but not always exactly after the 100th request.
 - **Possible causes (not yet verified):** the default in-memory store counts requests per app instance, so if the hosting runs more than one instance, each keeps its own count; or the client IP is resolved differently across requests.
@@ -38,7 +39,7 @@ app.use(limiter);
 ## 3. File Upload Validation
 
 - **Size limits:** Multer accepts up to 100 MB (demo and testing value). OpenAI Whisper accepts at most 25 MB per request, so larger files fail with `HTTP 413` in V1.
-- **File type:** V1 checks the MIME type declared by the client. This can be spoofed; production should check the real file type (file signature or `ffprobe`).
+- **File type:** V1 accepts a file if its declared MIME type is a known audio type or its name ends in .mp3, .wav or .m4a. Both can be spoofed; production should check the real file type (file signature or `ffprobe`).
 - **Filename sanitization:** filenames are cleaned on the server before use:
 
 ```ts
@@ -47,7 +48,7 @@ const safeFileName = sanitize(req.file.originalname);
 ```
 
 - **Output rendering:** React escapes text by default, so transcripts and model output are not rendered as HTML.
-- **Temp files:** cleanup after processing should be verified before any production use.
+- **Temp files:** the uploaded audio is deleted after processing on both the success and the error path, and the compressed copy, when one is created, is deleted too (checked in code).
 
 ## 4. Running ffmpeg Safely
 
@@ -59,14 +60,25 @@ const safeFileName = sanitize(req.file.originalname);
 - V1 enables `app.use(cors())` for all origins so reviewers, local frontends and Postman can call the API without browser CORS errors.
 - **Production:** allow only explicit, trusted frontend origins.
 
-## 6. Authentication (None in V1)
+## 6. Access and Stored Data
 
-- V1 has no authentication or API-key check. The upload endpoint is open so reviewers can try the demo; rate limiting (section 2) is the only throttle on usage.
-- **Production:** user authentication, per-user access control and a spending cap configured on the AI provider account (see section 7).
+- **No user authentication in the app:** V1 has no login or API-key check. The published demo is password protected at the hosting level (Replit), and rate limiting (section 2) throttles usage by those who have the password.
+- **Removed meeting-retrieval routes (December 2026):** the backend had three API routes the UI never used (`GET /api/meetings`, `GET /api/meetings/:id`, `GET /api/meetings/search/:query`). With no per-user access control, anyone who could reach the app could have listed and searched every stored transcript. I removed them; the only API route left is `POST /api/meetings/process`, and the removed paths now return 404 on the published demo.
+- **Retention:** transcripts and results are stored with no automatic deletion, so reviewers are asked not to upload confidential recordings.
+- **Production:** user authentication, per-user access control, retention and deletion rules, and a spending cap configured on the AI provider account (see section 8).
 
-## 7. Required Before Any Production or Healthcare Use
+## 7. Dependency Scan and Update (December 2026)
+
+- Replit's security scan reported 79 findings across about 30 npm packages (many packages appear several times for separate advisories), most of them in build tooling (Vite, esbuild, Rollup, PostCSS and their dependencies).
+- Before updating, I checked that the deployment runs the production build (`npm run build`, then `NODE_ENV=production node dist/index.js`) and that the Vite dev server starts only in development.
+- The dependencies were then updated with Replit's AI agent (including Vite 6 and Zod 4, plus targeted overrides for packages pinned by upstream dependencies), and the full flow (upload, transcription, analysis, email draft) was retested on the same 4-minute recording before republishing. A follow-up `npm audit` across all dependencies, including development tooling, reported 0 vulnerabilities.
+- Five automated compatibility tests cover the updated packages (database and API schemas, form validation, build tooling, upload limits) and run without calling paid AI APIs.
+- The published demo is password protected, and the OpenAI account behind it runs on a small prepaid balance with auto-recharge turned off, so misuse can't generate unbounded costs (at most it can exhaust the balance and pause the demo).
+
+## 8. Required Before Any Production or Healthcare Use
 
 - Real user authentication and role-based access control
+- A spending cap on the AI provider account
 - Audit logging
 - HIPAA/GDPR-ready infrastructure: BAA/DPA with transcription and LLM vendors, encryption in transit and at rest, consent tracking, retention and deletion rules
 - Restricted CORS and a configured CSP
